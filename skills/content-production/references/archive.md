@@ -97,8 +97,8 @@ ViewPrinter answers:
 1. `archive.py upload-list --out list.json` gives up to 50 originals not stored yet
    (`--format`, `--batch`, `--status` and `--tag` narrow it), and brings along any
    original they were made from that isn't stored either. Pass their `upload` entries,
-   unchanged and in order, as the `items` of one `media_upload` call, and save its answer
-   as JSON. Save files with `--out` or your own file tool rather than a shell `>`, which
+   including `upload_mode: direct` and `byte_size`, in order as `media_upload.items`.
+   Keep the JSON response private and temporary. Never log signed URLs. Save files with `--out` or your own file tool rather than a shell `>`, which
    in Windows PowerShell writes another encoding.
 2. `archive.py upload-steps --list list.json --answers answer.json` pairs each answer with
    its original. It gives `put`: each file to PUT to its `url` with exactly its `headers`
@@ -107,7 +107,8 @@ ViewPrinter answers:
    ViewPrinter already had, and `unlinked` any input that wasn't in this call.
 3. Record `landed` straight away: `archive.py stored --listed -` with it. Those files are
    never described again: one may be a library file someone wrote a description for.
-4. After the PUTs, call `media_save` with `save` as its `items`. A drafted description is
+4. After each PUT, verify by ID with `media_list` and check the source purpose and hash.
+   Then call `media_save` with `save` as its `items`. A drafted description is
    the original's summary when it has one; improve any other draft where you know what the
    file shows. Record its answer the same way:
    `stored` takes the `saved` files, matched to originals by the sha256 ViewPrinter read

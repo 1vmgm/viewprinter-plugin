@@ -1,66 +1,65 @@
-# media-upload: Uploading is two steps, and the second is yours
+# media-upload: Choose by file access and HTTP capability
 
 ## Priority: CRITICAL
 
-## What goes wrong
+## If you have the file and can send an HTTP PUT
 
-`media_upload` looks like it uploads. It does not. The bytes never travel
-through the API — they go straight to storage — so one tool call cannot do it.
+Use direct upload even if the host renders widgets. Do not open or automate a
+browser, ask the user to reselect the file, or paste file bytes into chat.
 
-Stopping after step one leaves nothing: the URL expires and no file exists.
+1. Compute the file size and SHA-256 locally. Pass the digest as 64 hex
+   characters. For example, with the digest replaced by the file's actual hash:
 
-## When the person has the file
-
-They attached it in the chat, or it is on their phone or computer. Call
-**`media_upload` with no arguments**, as an ordinary tool call — not from
-code, and without trying to send the file yourself. Chat apps that show
-widgets (Claude, ChatGPT) put an upload box under the call: tell the person to
-use it. It takes one video or up to ten photos, and posts their media ids to
-the chat, in picking order, when they are in. Where no box appears, give them
-`upload_page` — any device, no sign-in, an hour.
-
-## When you hold the file
-
-A terminal agent or a server that can make HTTP requests:
-
-1. **`media_upload`** — pass `kind` and the exact `mime_type` the PUT will send, and
-   the file's `sha256` (hex) whenever you can: if the workspace already holds the
-   file, the answer is its `id` with `existing: true`, and there is nothing to upload.
-   Otherwise it returns an `id`, a `url`, the `headers` to send and
-   `expires_in_seconds` (fifteen minutes). Several files: pass `items`, up to 50;
-   the answers come back in the same order.
-2. **PUT the bytes to that `url`** yourself, with exactly the `headers` the answer
-   gives and no others: the signature covers them, and with `sha256` storage refuses
-   bytes that don't match it.
-
-   ```sh
-   curl --fail -X PUT --upload-file "<file>" -H "<header>: <value>" ... "<url>"
+   ```json
+   {"upload_mode":"direct","kind":"video","mime_type":"video/mp4","byte_size":206359038,"sha256":"<your file SHA-256 hex>"}
    ```
 
-   On Windows use `curl.exe`: in Windows PowerShell, `curl` is another command.
-3. **Describe it** once it has landed: `media_save` with its `id` (or `items`, up to
+2. Call `media_upload`. If `existing: true`, reuse the returned `id` and skip
+   the PUT. Otherwise stream raw bytes once to `url` with method `PUT` and
+   exactly the returned `headers`, including the checksum and conditional
+   headers. No multipart form, base64 payload, ViewPrinter bearer token or
+   separate confirmation call. Keep the signed URL private. Never echo it
+   to the user, publish it, or put it in logs.
+3. Call `media_list` with `{"media_id":"<id>"}`. Check `upload_status` is
+   `recorded`, the byte count and digest match, and `ready_for_scheduling` is
+   true. For a source asset check the purpose and hash instead.
+   Keep protected sources intact. Destination rules and approval still apply.
+4. Reuse the same ID in `posts_save.media_ids` across all approved destinations.
+
+## Retries
+
+The direct URL lasts 15 minutes. The single PUT supports up to 2 GiB.
+After an interruption or HTTP 409/412, verify by ID first. If still
+`pending_or_unknown`, retry verification briefly, then request a fresh URL
+with the same SHA-256 and restart the PUT. A completed object cannot be
+overwritten. Correct invalid bytes or a checksum mismatch before retrying.
+If the connector does not advertise `upload_mode`, refresh its tools or
+reconnect. A page is never a PUT URL.
+
+## When a person must select the file
+
+Call `media_upload` with no arguments or `{"upload_mode":"interactive"}`.
+Use the widget for one video or up to ten photos. Where no picker appears,
+give the person `upload_page` privately. It works across devices for one hour.
+Wait for the IDs and verify them before attaching. Omitted mode or `auto`
+keeps the legacy client defaults. Use an explicit mode when you know the intent.
+
+## Web links and batches
+
+For a public HTTPS file, pass `from_url` alone instead of direct mode. A
+`fetching` result means the import is in progress. Verify by ID. For up to
+50 files put each file's mode and fields inside its own `items` entry and
+match results in order.
+
+## Descriptions and source files
+
+**Describe it** once it has landed: `media_save` with its `id` (or `items`, up to
    50) and `description`, `tags` and `metadata`. An upload you PUT can't carry them.
    Keep `metadata.provider` to a short provider name of at most 40 characters;
    the server enforces this even when the tool description omits the limit. Put
    detailed production lineage in the description, model field and source record.
    A file that came back `existing: true` already has its own description and tags:
    `media_save` replaces them, so leave it alone unless the user asks.
-
-Apps that show widgets never get `url` — the box is the way there.
-
-**Terminal agents with both surfaces connected:** use the direct ViewPrinter MCP
-upload tool for agent-held local files. A widget app can advertise the same raw-upload
-arguments yet answer `INVALID_ARGUMENT` with “call media_upload with no arguments,
-or pass each file as a from_url link.” That is a client-surface mismatch, not an
-upload receipt. If the direct MCP is available, use its two-step upload and keep
-subsequent save/readback calls on that same connected workspace. Do not ask the
-person to manually upload an agent-held file merely because the widget surface
-refused it. If no direct surface is connected, follow the widget path
-or an already available source URL; do not invent a public hosting destination.
-
-Either way the file is recorded on its own once it arrives: pass the `id` to
-`posts_save`, `media_save` or anything else that takes a media id. It shows in
-`media_list` within a few minutes.
 
 Keep checksums on archival copies too. An upload without `sha256` can remain null in `media_list`; dimensions and a successful PUT alone do not prove which bytes are stored. Check `existing: true` purpose before treating a posting file as protected storage. Never change a file used by queued posts merely to satisfy an archive check.
 
@@ -80,15 +79,6 @@ fetches it, answering `fetching: true`, and records it within minutes; check wit
 
 If a flow is interrupted after a successful PUT, use the id you already have —
 do not start a new upload.
-
-## What the client must be able to do
-
-Read the file and make an HTTP PUT. If it cannot, say which step is unavailable
-and use an already uploaded file, or ask the user to upload through ViewPrinter.
-
-- **Do not pass the id anywhere until the PUT has succeeded.** A post naming a
-  file that never arrived is refused as unknown media.
-- **Never expose the signed upload URL** in a public post or a user-facing log.
 
 ## Deleting media
 
@@ -110,13 +100,11 @@ post that uses the file loses its media. Source material can't be deleted this w
   an approved finished source needs a verified library copy before publishing.
 - Unknown media or `not_found` after a successful PUT can mean storage has not
   recorded the file yet; it does not prove the upload failed. Keep the HTTP receipt
-  and original id, then recheck `media_list` after the documented arrival window.
+  and original id, then recheck `media_list` after a short delay.
   If a batch metadata save still lists that id in `not_found`, a single-id
   `media_save` is a bounded retry using the same file, not a new upload. Verify the
   resulting hash before posting. If it remains absent, tell the user, with the id and
   timestamps, rather than repeatedly uploading duplicate files.
-  Retry a failed or interrupted PUT while its URL is valid; only reserve another
-  upload when the PUT did not succeed and the original URL has expired.
 - Pass `sha256` so a file the workspace already holds is never uploaded twice.
   `media_list` finds files by what they are — `search`, `tags`, `kind`, `purpose` —
   and each comes with a `url` to download it from. Ask for that link when you need

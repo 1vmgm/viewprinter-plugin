@@ -88,7 +88,12 @@ is not connected and remote operations cannot proceed. Explain the setup below; 
 
 1. **See what exists** — `accounts_list`, `groups_list`, `media_list`
 2. **Learn the rules** — `platforms_list`, before composing anything
-3. **Get the media in** — `media_upload`, then PUT the bytes; that is all
+3. **Get the media in** — if you can read the file and send HTTP requests,
+   use `media_upload` with `upload_mode: "direct"`, even in a widget host.
+   PUT the bytes with every supplied header unless `existing` is true.
+   Verify with `media_list` and `media_id`. Use the same id for all destinations.
+   If the person must pick a file, call `media_upload` with no arguments.
+   See `references/rules/media-upload.md` for retries and web links.
 4. **Confirm label choices, then queue it** — ask about promotional-content and
    AI labels before `posts_save` creates a post or releases a draft; see
    `references/rules/scheduling.md`
@@ -106,7 +111,7 @@ Read the one that covers what you are about to do. Do not read all of them.
 | Rule | Priority | Covers |
 |---|---|---|
 | `platforms-first` | CRITICAL | Live platform rules and connection-specific schema mismatches |
-| `media-upload` | CRITICAL | Uploading is two steps, and the second is yours; deleting is permanent |
+| `media-upload` | CRITICAL | Direct PUT for accessible files, picker for manual selection; deleting is permanent |
 | `destinations` | CRITICAL | Workspaces, and why a group is a snapshot |
 | `scheduling` | CRITICAL | Approval, opt-in labels, trial audiences, absolute times, and safe retries |
 | `drafts` | HIGH | The word means two unrelated things |

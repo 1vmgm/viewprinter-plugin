@@ -61,11 +61,9 @@ accounts you want to use. There is no ViewPrinter API key to copy into a config.
   - **The review server** streams a file a review let go from its ViewPrinter link.
     content-review's `review_media.py restore` downloads it back the same way.
 
-  No script uploads anything. To upload a file to ViewPrinter, the connector's
-  `media_upload` gives a 15-minute upload link to ViewPrinter's storage. In a
-  terminal, the assistant sends the file to that link with `curl`, as the publishing
-  skill's media-upload rule describes. In Claude and ChatGPT, the person uses the
-  upload box instead.
+  No script uploads anything. Agents with file and HTTP access can request a
+  15-minute direct upload from `media_upload`, even in clients with widgets.
+  When a person needs to choose the file, use the picker.
 - **The review page.** content-review serves review pages on `127.0.0.1:8765`
   (`VIEWPRINTER_REVIEW_PORT` changes the port), opens one tab in your browser, and checks
   pages in a headless Chrome, Chromium or Edge that, for a local review, resolves no
@@ -163,9 +161,10 @@ the same namespaced skills in its selector.
 | Platforms | Read media requirements, caption limits, and posting options |
 | Learning | Tie each post to the format that made it; double down on, vary or retire formats |
 
-In Claude and ChatGPT, `media_upload` shows an upload box for the person's files;
-elsewhere it gives an `upload_page` link, or an agent that holds the file PUTs it to a
-short-lived URL. There is no confirm step: the file is recorded once it arrives. See
+For a local file the agent can send, request `upload_mode: "direct"`, PUT
+the file with the returned headers unless it already exists, then verify
+by ID with `media_list`. For manual selection, call `media_upload` without
+arguments to get the picker or a private one-hour upload page. See
 the [media upload rule](skills/content-publishing/references/rules/media-upload.md).
 
 A draft **held in ViewPrinter** stays out of the queue. A platform draft can

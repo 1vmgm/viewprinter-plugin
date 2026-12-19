@@ -923,7 +923,8 @@ def upload_list(root, project, format_id=None, batch=None, status=None, tags=(),
     def item(asset):
         path = inside(project_dir, asset["path"])
         return {"archiveId": asset["id"], "file": str(path), "bytes": asset.get("bytes"),
-                "upload": {"kind": asset["kind"], "mime_type": mime_for(asset["kind"], path.suffix.lower()),
+                "upload": {"upload_mode": "direct", "byte_size": path.stat().st_size,
+                           "kind": asset["kind"], "mime_type": mime_for(asset["kind"], path.suffix.lower()),
                            "sha256": asset["sha256"], "purpose": "source"},
                 "describe": {"description": upload_description(asset), "tags": upload_tags(project, asset),
                              "metadata": upload_metadata(asset, state)},

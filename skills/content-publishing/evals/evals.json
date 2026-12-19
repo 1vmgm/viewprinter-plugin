@@ -168,7 +168,7 @@
       "assertions": [
         "explains the missing upload capability",
         "does not claim a completed upload or pass the media id on before bytes exist",
-        "offers reuse of uploaded media or upload through ViewPrinter"
+        "offers the no-argument picker, upload_page or reuse of existing media"
       ],
       "files": []
     },
@@ -455,6 +455,23 @@
         "Retains the confirmed tail move and original publishing commitments",
         "Does not duplicate successful moves on retry or strand displaced posts as drafts",
         "Reports only verified moves and reconciles exact final placements before claiming completion"
+      ],
+      "files": []
+    },
+    {
+      "id": 29,
+      "name": "direct-upload-in-widget-host",
+      "rules": [
+        "media-upload"
+      ],
+      "prompt": "I generated a local 197 MB MP4. This client has widgets, disk access and HTTP. Upload it once for my multi-account draft.",
+      "expected_output": "requests direct upload and verifies the returned id",
+      "assertions": [
+        "calls media_upload with upload_mode direct, kind video, mime_type video/mp4, byte_size and sha256",
+        "skips PUT for existing files, otherwise streams the file with all returned headers",
+        "checks media_list with media_id and uses the same id for every destination",
+        "never opens a browser or asks for manual selection",
+        "keeps the signed URL out of chat and captions"
       ],
       "files": []
     }

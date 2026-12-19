@@ -504,7 +504,8 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual([item["archiveId"] for item in listed["items"]], [reference["id"], take["id"]])
         self.assertEqual(listed["skipped"], {"ViewPrinter keeps video, images and audio only": 1})
         item = listed["items"][1]
-        self.assertEqual(item["upload"], {"kind": "video", "mime_type": "video/mp4", "sha256": take["sha256"],
+        self.assertEqual(item["upload"], {"upload_mode": "direct", "byte_size": item["bytes"],
+                                          "kind": "video", "mime_type": "video/mp4", "sha256": take["sha256"],
                                           "purpose": "source"})
         self.assertEqual(item["describe"]["tags"], ["brand", "street-interview", "generated", "selected",
                                                     "host-one", "couch-scene", "night"])
